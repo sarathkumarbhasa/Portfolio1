@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sarath Kumar | 3D Space Portfolio</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;500;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <style>
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-green: #00ff9d;
+            --bg-color: #050510;
+            --glass-bg: rgba(10, 10, 25, 0.7);
+            --glass-border: rgba(0, 243, 255, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #ffffff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+            /* Hide scrollbar for immersive feel */
+            scrollbar-width: thin;
+            scrollbar-color: var(--neon-blue) var(--bg-color);
+        }
+
+        /* 3D Canvas */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            z-index: -1;
+            outline: none;
+        }
+
+        /* UI Overlay Structure */
+        main {
+            position: relative;
+            width: 100%;
+            z-index: 10;
+        }
+
+        section {
+            min-height: 100vh;
+            width: 100%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            /* Default center, overridden by specific layouts */
+            padding: 2rem;
+            /* Debug border to visualize sections during dev (removed) */
+        }
+
+        /* Typography */
+        h1,
+        h2,
+        h3 {
+            font-family: 'Orbitron', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        h1 {
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 900;
+            background: linear-gradient(to right, #fff, var(--neon-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(0, 243, 255, 0.5);
+            margin-bottom: 1rem;
+        }
+
+        h2 {
+            font-size: clamp(2rem, 5vw, 4rem);
+            color: var(--neon-green);
+            margin-bottom: 2rem;
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        p {
+            font-size: 1.25rem;
+            line-height: 1.6;
+            max-width: 600px;
+            color: #d1d1eb;
+        }
+
+        /* Components */
+        .btn {
+            display: inline-block;
+            padding: 1rem 2.5rem;
+            margin: 1rem 1rem 0 0;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            text-decoration: none;
+            text-transform: uppercase;
+            color: var(--neon-blue);
+            border: 2px solid var(--neon-blue);
+            background: rgba(0, 243, 255, 0.05);
+            backdrop-filter: blur(5px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .btn:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-blue);
+        }
+
+        .btn.secondary {
+            color: var(--neon-pink);
+            border-color: var(--neon-pink);
+            background: rgba(255, 0, 255, 0.05);
+        }
+
+        .btn.secondary:hover {
+            background: var(--neon-pink);
+            color: #000;
+            box-shadow: 0 0 20px var(--neon-pink);
+        }
+
+        /* Scanline Overlay Effect */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.1) 50%, rgba(0, 0, 0, 0.1));
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0.3;
+        }
+
+        /* Section Specifics */
+        #hero {
+            align-items: center;
+            justify-content: flex-start;
+            padding-left: 10%;
+        }
+
+        .hero-content {
+            border-left: 4px solid var(--neon-blue);
+            padding-left: 2rem;
+            background: linear-gradient(90deg, rgba(0, 243, 255, 0.1), transparent);
+            backdrop-filter: blur(2px);
+        }
+
+        #skills {
+            flex-direction: column;
+            align-items: flex-end;
+            /* Push to right to balance 3D elements on left */
+            padding-right: 10%;
+        }
+
+        .skills-container {
+            display: grid;
+            gap: 1.5rem;
+            text-align: right;
+        }
+
+        .skill-category {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            border-radius: 4px;
+            transform: skewX(-10deg);
+            max-width: 500px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);
+        }
+
+        .skill-category h3 {
+            color: var(--neon-pink);
+            margin-bottom: 0.5rem;
+            transform: skewX(10deg);
+            /* Counter skew text */
+        }
+
+        .skill-category p {
+            transform: skewX(10deg);
+            font-size: 1.1rem;
+        }
+
+        #projects {
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .project-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            width: 80%;
+            max-width: 1200px;
+        }
+
+        .project-card {
+            background: rgba(10, 10, 20, 0.8);
+            border-top: 2px solid var(--neon-green);
+            border-bottom: 2px solid var(--neon-blue);
+            padding: 2rem;
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: pointer;
+        }
+
+        .project-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent 48%, var(--neon-green) 50%, transparent 52%);
+            background-size: 200% 200%;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .project-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 10px 30px rgba(0, 255, 157, 0.2);
+        }
+
+        .project-card:hover::before {
+            opacity: 0.1;
+        }
+
+        .project-card h3 {
+            color: var(--neon-green);
+            margin-bottom: 0.5rem;
+        }
+
+        .tech-stack {
+            font-size: 0.9rem;
+            color: var(--neon-blue);
+            margin-top: 1rem;
+            font-family: 'Orbitron', monospace;
+        }
+
+        #contact {
+            flex-direction: column;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .contact-panel {
+            background: var(--glass-bg);
+            border: 1px solid var(--neon-blue);
+            padding: 3rem;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .social-links {
+            margin-top: 2rem;
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+        }
+
+        .social-link {
+            color: #fff;
+            font-size: 1.2rem;
+            text-decoration: none;
+            border-bottom: 1px solid var(--neon-blue);
+            padding-bottom: 5px;
+            transition: color 0.3s;
+        }
+
+        .social-link:hover {
+            color: var(--neon-pink);
+            border-color: var(--neon-pink);
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 3rem;
+            }
+
+            #hero {
+                padding-left: 5%;
+                justify-content: center;
+            }
+
+            #skills {
+                padding-right: 5%;
+                align-items: center;
+            }
+
+            .skills-container {
+                text-align: left;
+            }
+
+            .skill-category {
+                transform: skewX(0);
+            }
+
+            .skill-category h3,
+            .skill-category p {
+                transform: skewX(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="scanlines"></div>
+    <canvas id="bg-canvas"></canvas>
+
+    <main>
+        <!-- HERO SECTION -->
+        <section id="hero">
+            <div class="hero-content">
+                <h1>Sarath Kumar</h1>
+                <h3>Frontend Developer — UI/UX Designer — Python Enthusiast</h3>
+                <br>
+                <p>
+                    Detail-oriented B.Tech (AI & ML) student with hands-on experience in frontend development and UI/UX
+                    design.
+                    Designed and deployed 3+ web applications using HTML, CSS, JavaScript, and Python.
+                    Proficient in Figma and modern UI trends. Strong communicator and collaborative team player.
+                </p>
+                <div style="margin-top: 2rem;">
+                    <a href="#projects" class="btn">View My Work</a>
+                    <a href="#contact" class="btn secondary">Let's Talk</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- SKILLS SECTION -->
+        <section id="skills">
+            <div class="skills-container">
+                <h2>Technical Skills</h2>
+
+                <div class="skill-category">
+                    <h3>Frontend Development</h3>
+                    <p>HTML, CSS, JavaScript</p>
+                </div>
+
+                <div class="skill-category">
+                    <h3>Backend Engineering</h3>
+                    <p>Python, Flask</p>
+                </div>
+
+                <div class="skill-category">
+                    <h3>AI & Automations</h3>
+                    <p>ChatGPT, n8n</p>
+                </div>
+
+                <div class="skill-category">
+                    <h3>Design & Editing</h3>
+                    <p>Figma, Framer, Premiere Pro, CapCut PC, Canva</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROJECTS SECTION -->
+        <section id="projects">
+            <h2 style="text-align: center;">Featured Projects</h2>
+            <div class="project-grid">
+                <div class="project-card">
+                    <h3>Voice-Enabled AI Chatbot</h3>
+                    <p>A conversational AI interface capable of voice interaction.</p>
+                    <div class="tech-stack">Python • PyAudio • Google Gemini API</div>
+                </div>
+
+                <div class="project-card">
+                    <h3>PDF Merger</h3>
+                    <p>Utility tool for combining multiple PDF documents efficiently.</p>
+                    <div class="tech-stack">Python • PyPDF2</div>
+                </div>
+
+                <div class="project-card">
+                    <h3>Image to Sketch Web App</h3>
+                    <p>Converts uploaded photos into artistic pencil sketches instantly.</p>
+                    <div class="tech-stack">Python • OpenCV</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CONTACT SECTION -->
+        <section id="contact">
+            <div class="contact-panel">
+                <h2>Let's Build Something Amazing</h2>
+                <p>Whether you have a project in mind or just want to chat about technology and design, I'd love to hear from you.</p>
+
+                <div class="social-links">
+                    <a href="mailto:bhasasarathkumar051@gmail.com" class="social-link">Email</a>
+                    <a href="https://github.com/sarathkumarbhasa" target="_blank" class="social-link">GitHub</a>
+                    <a href="https://www.linkedin.com/in/sarathakumarbm5/" target="_blank"
+                        class="social-link">LinkedIn</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ------------------------------------------------------------------
+        // THREE.JS SETUP
+        // ------------------------------------------------------------------
+        const canvas = document.querySelector('#bg-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050510);
+        scene.fog = new THREE.FogExp2(0x050510, 0.035);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 5);
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            alpha: true
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // LIGHTING
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0x00f3ff, 2, 50);
+        pointLight1.position.set(5, 5, 5);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xff00ff, 2, 50);
+        pointLight2.position.set(-5, -5, 5);
+        scene.add(pointLight2);
+
+        // ------------------------------------------------------------------
+        // OBJECTS
+        // ------------------------------------------------------------------
+        const objects = [];
+
+        // 1. HERO CORE (Floating Crystal/Reactor)
+        const heroGroup = new THREE.Group();
+
+        // Wireframe Shell
+        const geoCore = new THREE.IcosahedronGeometry(2, 0); // Low poly look
+        const matCore = new THREE.MeshBasicMaterial({
+            color: 0x00f3ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.3
+        });
+        const coreMesh = new THREE.Mesh(geoCore, matCore);
+
+        // Inner Glowing Core
+        const geoInner = new THREE.IcosahedronGeometry(1, 1);
+        const matInner = new THREE.MeshBasicMaterial({
+            color: 0xff00ff,
+            wireframe: true
+        });
+        const innerMesh = new THREE.Mesh(geoInner, matInner);
+
+        heroGroup.add(coreMesh);
+        heroGroup.add(innerMesh);
+        heroGroup.position.set(4, 0, -5); // Position to right of text
+        scene.add(heroGroup);
+
+        // 2. SKILL PLANES (Floating holographic data sheets)
+        const skillGroup = new THREE.Group();
+        // Create a few floating planes to represent "data screens" floating in the void
+        for (let i = 0; i < 5; i++) {
+            const w = 2 + Math.random() * 2;
+            const h = 1 + Math.random();
+            const geoPlane = new THREE.PlaneGeometry(w, h);
+            const matPlane = new THREE.MeshBasicMaterial({
+                color: 0x00ff9d,
+                wireframe: true,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.1
+            });
+            const plane = new THREE.Mesh(geoPlane, matPlane);
+
+            // Random positions around the "Skills" section depth (approx Z: -20 to -30 based on scroll)
+            plane.position.set(
+                (Math.random() - 0.5) * 15,
+                (Math.random() - 0.5) * 10,
+                -25 + (Math.random() * 10)
+            );
+            plane.rotation.x = Math.random() * Math.PI;
+            plane.rotation.y = Math.random() * Math.PI;
+
+            skillGroup.add(plane);
+        }
+        scene.add(skillGroup);
+
+        // 3. PROJECT PLATFORMS
+        const projectGroup = new THREE.Group();
+        const platformGeo = new THREE.CylinderGeometry(4, 4, 0.2, 6);
+        const platformMat = new THREE.MeshBasicMaterial({
+            color: 0x00f3ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.2
+        });
+        const platform = new THREE.Mesh(platformGeo, platformMat);
+        platform.position.set(0, -5, -50); // Underneath the projects section
+        platform.rotation.y = Math.PI / 6;
+        projectGroup.add(platform);
+        scene.add(projectGroup);
+
+        // 4. PARTICLES (Starfield / Dust)
+        const particlesGeo = new THREE.BufferGeometry();
+        const particlesCount = 2000;
+        const posArray = new Float32Array(particlesCount * 3);
+
+        for (let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 100; // Spread wide
+        }
+
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMat = new THREE.PointsMaterial({
+            size: 0.05,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+
+        const particlesMesh = new THREE.Points(particlesGeo, particlesMat);
+        scene.add(particlesMesh);
+
+        // ------------------------------------------------------------------
+        // GSAP SCROLL INTERACTION
+        // ------------------------------------------------------------------
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Move Camera deep into Z space as we scroll
+        // Mapping scroll 0-100% to Camera Z 5 -> -60
+        const sections = document.querySelectorAll('section');
+        const endZ = -60;
+
+        // Create a master timeline linked to total scroll
+        const globalTl = gsap.timeline({
+            scrollTrigger: {
+                trigger: document.body,
+                start: "top top",
+                end: "bottom bottom",
+                scrub: 1
+            }
+        });
+
+        globalTl.to(camera.position, {
+            z: endZ,
+            ease: "none"
+        });
+
+        // Rotate Hero Object
+        gsap.to(heroGroup.rotation, {
+            y: Math.PI * 4,
+            x: Math.PI * 2,
+            scrollTrigger: {
+                trigger: "#hero",
+                start: "top top",
+                end: "bottom top",
+                scrub: 1
+            }
+        });
+
+        // Animate Skills Group (Fly by effect)
+        gsap.from(skillGroup.position, {
+            z: -100, // Starts far away
+            opacity: 0,
+            scrollTrigger: {
+                trigger: "#skills",
+                start: "top bottom",
+                end: "bottom top",
+                scrub: 1
+            }
+        });
+        gsap.to(skillGroup.rotation, {
+            z: 1,
+            scrollTrigger: {
+                trigger: "#skills",
+                start: "top bottom",
+                end: "bottom top",
+                scrub: 1
+            }
+        });
+
+        // Project Platform rise up
+        gsap.from(projectGroup.position, {
+            y: -20,
+            opacity: 0,
+            scrollTrigger: {
+                trigger: "#projects",
+                start: "top bottom",
+                end: "center center",
+                scrub: 1
+            }
+        });
+
+        // ------------------------------------------------------------------
+        // ANIMATION LOOP
+        // ------------------------------------------------------------------
+        const clock = new THREE.Clock();
+
+        function animate() {
+            const time = clock.getElapsedTime();
+
+            // Constant idle animation
+            heroGroup.rotation.y += 0.005;
+            heroGroup.position.y = Math.sin(time) * 0.2; // Float
+
+            innerMesh.rotation.x -= 0.01;
+            innerMesh.rotation.z -= 0.01;
+
+            // Skill planes subtle drift
+            skillGroup.children.forEach((plane, i) => {
+                plane.rotation.y += 0.002 * (i % 2 === 0 ? 1 : -1);
+            });
+
+            // Platform pulsing glow drift
+            projectGroup.rotation.y += 0.002;
+
+            // Particles drift
+            particlesMesh.rotation.y = time * 0.05;
+            particlesMesh.rotation.z = time * 0.02;
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // ------------------------------------------------------------------
+        // RESIZE HANDLER
+        // ------------------------------------------------------------------
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Mouse Parallax for Hero
+        document.addEventListener('mousemove', (e) => {
+            const x = (e.clientX / window.innerWidth) - 0.5;
+            const y = (e.clientY / window.innerHeight) - 0.5;
+
+            gsap.to(camera.position, {
+                x: x * 0.5,
+                y: y * 0.5,
+                duration: 1,
+                ease: "power2.out"
+            });
+
+            // Subtle parallax for hero object
+            gsap.to(heroGroup.rotation, {
+                x: y * 0.5,
+                duration: 1
+            });
+        });
+
+    </script>
+</body>
+
+</html>
